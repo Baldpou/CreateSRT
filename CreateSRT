@@ -1,0 +1,93 @@
+import os
+import re
+
+def convert_to_srt(input_text):
+    lines = input_text.strip().split('\n')
+    subtitles = []
+    
+    entries = []
+    for line in lines:
+        if not line.strip():
+            continue
+            
+        match = re.match(r'\((\d+):(\d+)\)\s*(.*)', line)
+        if match:
+            mins, secs, text = match.groups()
+            total_seconds = int(mins) * 60 + int(secs)
+            entries.append({
+                'start_seconds': total_seconds,
+                'text': text.strip()
+            })
+    
+    for i, entry in enumerate(entries):
+        start_seconds = entry['start_seconds']
+        
+        hours = start_seconds // 3600
+        minutes = (start_seconds % 3600) // 60
+        seconds = start_seconds % 60
+        start_time = f"{hours:02d}:{minutes:02d}:{seconds:02d},000"
+        
+        if i < len(entries) - 1:
+            end_seconds = entries[i+1]['start_seconds'] - 0.1
+        else:
+            end_seconds = start_seconds + 5
+        
+        end_hours = int(end_seconds) // 3600
+        end_minutes = (int(end_seconds) % 3600) // 60
+        end_seconds_val = int(end_seconds) % 60
+        end_milliseconds = int((end_seconds - int(end_seconds)) * 1000)
+        end_time = f"{end_hours:02d}:{end_minutes:02d}:{end_seconds_val:02d},{end_milliseconds:03d}"
+        
+        subtitle = {
+            'index': i + 1,
+            'start': start_time,
+            'end': end_time,
+            'text': entry['text']
+        }
+        subtitles.append(subtitle)
+    
+    srt_content = ""
+    for sub in subtitles:
+        srt_content += f"{sub['index']}\n"
+        srt_content += f"{sub['start']} --> {sub['end']}\n"
+        srt_content += f"{sub['text']}\n\n"
+    
+    return srt_content
+
+def convert_all_txt_to_srt():
+    text_files = [f for f in os.listdir('.') if f.endswith('.txt')]
+    
+    if not text_files:
+        print("No text files found to convert.")
+        return []
+    
+    converted_files = []
+    print("Converting TXT files to SRT...")
+    
+    for txt_file in text_files:
+        try:
+            with open(txt_file, 'r', encoding='utf-8') as f:
+                input_text = f.read()
+            
+            srt_output = convert_to_srt(input_text)
+            
+            base_name = os.path.splitext(txt_file)[0]
+            srt_file = f"{base_name}.srt"
+            
+            with open(srt_file, 'w', encoding='utf-8') as f:
+                f.write(srt_output)
+            
+            print(f"✓ Converted: {txt_file} → {srt_file}")
+            converted_files.append(srt_file)
+            
+        except Exception as e:
+            print(f"✗ Error converting {txt_file}: {e}")
+    
+    return converted_files
+
+if __name__ == "__main__":
+    converted_files = convert_all_txt_to_srt()
+    if converted_files:
+        print(f"\nSuccessfully converted {len(converted_files)} files to SRT format")
+    else:
+        print("\nNo files were converted")
